@@ -54,8 +54,9 @@ ISOs are identified by content, not by name:
 | Fedora Live | `LiveOS/squashfs.img` | OK |
 | Ubuntu / Mint (casper) | `casper/vmlinuz` | OK, with an exFAT add-on (below) |
 | loopback.cfg (Arch, CachyOS…) | `boot/grub/loopback.cfg` | OK |
-| Debian installer | `install.amd/` | skipped: exFAT not supported yet |
-| Debian Live | `live/vmlinuz` | skipped: exFAT not supported yet |
+| Debian installer (netinst, CD, DVD) | `install.amd/vmlinuz` | OK, with an exFAT add-on (below) |
+| Debian Live, Kali Live (live-boot) | `live/vmlinuz*` | OK |
+| Pop!_OS 26.04 (dracut live in a directory) | `rd.live.dir=` in the ISO's menu | OK, with an exFAT add-on (below) |
 | Windows | `sources/install.wim` | skipped |
 | ISO without `BOOTX64.EFI` (arm64) | — | skipped |
 
@@ -74,6 +75,32 @@ unprivileged and from the ISO itself, a small extra initrd
 
 Host tools used: `unmkinitramfs` (initramfs-tools-core), `unsquashfs`
 (squashfs-tools), `depmod` (kmod).
+
+### The debian-installer exFAT add-on
+
+The installer of a Debian CD/DVD image only looks for a physical medium, and
+its initrd has neither the `loop` nor the `exfat` module. For each of these
+ISOs, `gen-menu.py` builds an extra initrd, in pure Python and from the ISO
+itself:
+
+- `exfat.ko` and `loop.ko` for the installer's kernel, read from the
+  `linux-image` package in the ISO's `pool/`;
+- a small script (`isolator/di-mount-iso.sh`) that mounts the exFAT partition
+  on `/hd-media` and the ISO on `/cdrom`, both read-only: the layout of
+  Debian's own "hd-media" installer;
+- the ISO's own `cdrom-detect` script, patched in one exact place to run that
+  script before scanning for a CD. An unknown version is refused rather than
+  half-patched.
+
+Debian Live needs no add-on: its initrd reads exFAT and takes the ISO path
+from `findiso=`.
+
+### The dracut exFAT add-on (Pop!_OS)
+
+Pop!_OS 26.04 boots a dracut live image whose initrd already looks for its
+ISO (`iso-scan/filename=`) but ships no exfat module. The add-on is the casper
+one without the script patch: the `exfat.ko` of the initrd's kernel, taken
+from the ISO's squashfs, and `modules.*` regenerated with `depmod`.
 
 ## Verifying ISOs
 
@@ -125,7 +152,7 @@ Test ISOs are generated in Python at test time (`tests/isobuilder.py`).
 - [x] Automatic menu generation
 - [x] Ubuntu / Mint from exFAT (casper add-on)
 - [x] GPG verification of ISOs with pinned keys
-- [ ] Debian installer / Debian Live from exFAT
+- [x] Debian installer / Debian Live from exFAT
 - [ ] Full GRUB customisation, driven by a user config file on the disk:
   - [x] timeout, default entry, entry order, hidden entries (`isolator.toml`)
   - [x] submenus: automatic (installers, live systems) and custom (`isolator.toml`)

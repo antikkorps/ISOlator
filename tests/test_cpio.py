@@ -1,9 +1,11 @@
+import io
+import re
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from isolator.cpio import build_newc
+from isolator.cpio import S_IFDIR, S_IFREG, build_newc, scan_newc
 
 
 class CpioTest(unittest.TestCase):
@@ -30,6 +32,43 @@ class CpioTest(unittest.TestCase):
         for bad in ("/abs", "../up", "a/../b", ""):
             with self.assertRaises(ValueError):
                 build_newc({bad: (b"", 0o644)})
+
+
+class ScanTest(unittest.TestCase):
+    ARCHIVE = build_newc({"usr/lib/modules/6.1/modules.dep": (b"dep", 0o644),
+                          "var/info/x.postinst": (b"#!/bin/sh\n" * 300, 0o755)})
+
+    def test_lists_every_entry_and_reads_only_the_wanted_ones(self):
+        modes, files = scan_newc(io.BytesIO(self.ARCHIVE), {"var/info/x.postinst"},
+                                 re.compile(r"usr/lib/modules/[^/]+\Z"))
+        # Only the listed names are kept: an initrd is untrusted and may hold millions.
+        self.assertEqual(modes, {"usr/lib/modules/6.1": S_IFDIR | 0o755,
+                                 "var/info/x.postinst": S_IFREG | 0o755})
+        self.assertEqual(files, {"var/info/x.postinst": b"#!/bin/sh\n" * 300})
+
+    def test_wanted_symlink_is_not_read(self):
+        # A symlink's "content" is its target: never hand it back as a file.
+        link = self.ARCHIVE.replace(b"%08X" % (S_IFREG | 0o755), b"%08X" % (0o120000 | 0o777))
+        self.assertEqual(scan_newc(io.BytesIO(link), {"var/info/x.postinst"})[1], {})
+
+    def test_sizes_must_be_plain_hexadecimal(self):
+        # int(x, 16) alone would accept "-", "+", "_" and spaces.
+        for field in (b"-0000003", b"+0000003", b"0_000003", b"     3  "):
+            bad = self.ARCHIVE.replace(b"00000003", field, 1)
+            self.assertNotEqual(bad, self.ARCHIVE)
+            with self.assertRaises(ValueError):
+                scan_newc(io.BytesIO(bad), set())
+
+    def test_oversized_archives_are_refused(self):
+        with self.assertRaises(ValueError):
+            scan_newc(io.BytesIO(self.ARCHIVE), set(), max_total=1000)
+        with self.assertRaises(ValueError):
+            scan_newc(io.BytesIO(self.ARCHIVE), set(), max_entries=3)
+
+    def test_truncated_or_foreign_data_is_an_error(self):
+        for bad in (self.ARCHIVE[:200], b"not a cpio archive" * 20, b""):
+            with self.assertRaises(ValueError):
+                scan_newc(io.BytesIO(bad), set())
 
 
 if __name__ == "__main__":

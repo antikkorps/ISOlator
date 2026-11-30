@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from isolator.addon import only_device_nodes_failed
 from isolator.casper import changed_files, find_initrd_root, kernel_version, safe_path, snapshot
 
 
@@ -28,6 +29,21 @@ class AddonPiecesTest(unittest.TestCase):
     def test_finds_root_of_single_archive(self):
         make(self.dir, "scripts/casper-helpers")
         self.assertEqual(find_initrd_root(self.dir), self.dir)
+
+    def test_finds_root_by_another_marker(self):
+        make(self.dir, "early/x")
+        make(self.dir, "main/usr/sbin/iso-scan")
+        self.assertEqual(find_initrd_root(self.dir, "usr/sbin/iso-scan"), self.dir / "main")
+
+    def test_unpack_tolerates_only_device_node_failures(self):
+        # dracut initrds hold /dev nodes, which cpio cannot create unprivileged.
+        nodes = ("cpio: dev/console: Cannot mknod: Operation not permitted\n"
+                 "cpio: dev/null: Cannot mknod: Operation not permitted\nunmkinitramfs: cpio failed\n")
+        self.assertTrue(only_device_nodes_failed(nodes))
+        for other in ("", "unmkinitramfs: cpio failed\n",
+                      "cpio: etc/x: Cannot open: Permission denied\nunmkinitramfs: cpio failed\n",
+                      nodes.replace("unmkinitramfs: cpio failed", "cpio: premature end of archive")):
+            self.assertFalse(only_device_nodes_failed(other))
 
     def test_no_casper_is_an_error(self):
         make(self.dir, "init")

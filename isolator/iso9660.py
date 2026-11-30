@@ -60,6 +60,21 @@ def parse_directory(data: bytes) -> dict[str, Entry]:
     return entries
 
 
+class Window:
+    """Read-only stream over one file of the image, for parsers that only
+    need read() (gzip, tarfile): nothing is copied out of the ISO."""
+
+    def __init__(self, f, start: int, size: int):
+        self._f, self._pos, self._end = f, start, start + size
+
+    def read(self, n: int = -1) -> bytes:
+        left = self._end - self._pos
+        self._f.seek(self._pos)  # the handle is shared with the other lookups
+        data = self._f.read(left if n < 0 else min(n, left))
+        self._pos += len(data)
+        return data
+
+
 class Iso:
     """Lookups are case-insensitive; only the directories on a requested
     path are read, so large images are cheap to inspect."""
@@ -134,6 +149,10 @@ class Iso:
         """Byte offset of the file's data in the image (files are contiguous
         in ISO9660), so tools like unsquashfs can read it in place."""
         return self._file(path).lba * SECTOR
+
+    def open(self, path: str) -> Window:
+        e = self._file(path)
+        return Window(self._f, e.lba * SECTOR, e.size)
 
     def extract(self, path: str, dest: Path, chunk: int = 1 << 20) -> None:
         e = self._file(path)

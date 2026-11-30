@@ -23,13 +23,13 @@ Overview, disk layout and supported ISO families: @README.md
 - Tests: `python3 -m unittest discover -s tests -t .`
 - Boot the disk in QEMU (read-only, asks sudo for the open only):
   `./qemu-test.py /dev/sdX "<serial>" [--target disk.qcow2]`
-- Shell lint: `shellcheck install-multiboot.sh`
+- Shell lint: `shellcheck install-multiboot.sh isolator/di-mount-iso.sh`
 - GRUB syntax: `grub-script-check examples/local.cfg`
 
 ## Before pushing
 
 ```sh
-python3 -m unittest discover -s tests -t . && bash -n install-multiboot.sh && shellcheck install-multiboot.sh && grub-script-check examples/local.cfg
+python3 -m unittest discover -s tests -t . && bash -n install-multiboot.sh && shellcheck install-multiboot.sh isolator/di-mount-iso.sh && grub-script-check examples/local.cfg
 ```
 
 ## Releasing
@@ -67,8 +67,11 @@ Semantic Versioning; tags are annotated `vX.Y.Z` on `main`.
 
 ## Code structure
 
-- `isolator/`: the library (ISO9660 reader, profiles, menu, casper exFAT
-  add-on, cpio writer, GPG/checksum verification); scripts are thin CLIs.
+- `isolator/`: the library (ISO9660 reader, profiles, menu, casper and
+  debian-installer exFAT add-ons, cpio reader/writer, .deb reader,
+  GPG/checksum verification); scripts are thin CLIs.
+- `isolator/di-mount-iso.sh`: runs inside debian-installer (busybox sh),
+  shipped in the add-on; mounts read-only only.
 - `gen-menu.py`: reads each ISO with a built-in read-only ISO9660 reader
   (no mount, no sudo), identifies it by content via "profiles" (one per
   distro family, ordered from most specific to most generic), writes
@@ -94,7 +97,7 @@ Semantic Versioning; tags are annotated `vX.Y.Z` on `main`.
   by Debian. No pip, no vendored or downloaded binaries. `shellcheck` is a
   dev-only tool.
 - Security by design: anything that ends up in a GRUB script must pass the
-  `SAFE_PATH` whitelist (`[A-Za-z0-9._+/-]`, see `isolator/profiles.py`); never interpolate unfiltered
+  `SAFE_PATH` whitelist (`[A-Za-z0-9._+/-]`, see `isolator/profile_base.py`); never interpolate unfiltered
   ISO metadata or file names into `menu.cfg`.
 - Everything the boot path relies on must stay read-only towards the disk
   (loop/dm mappings read-only, ISO files never modified).

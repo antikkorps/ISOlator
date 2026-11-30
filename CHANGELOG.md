@@ -6,6 +6,41 @@ All notable changes to ISOlator are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Debian installer ISOs (netinst, CD, DVD) boot from exFAT: an add-on initrd
+  built from the ISO itself brings the `loop` and `exfat` modules (from the
+  ISO's `linux-image` package) and mounts the ISO on `/cdrom` the way
+  Debian's hd-media installer does. Built in pure Python, no host tool.
+- Debian Live ISOs (live-boot) boot from exFAT through `findiso=`, with the
+  kernel arguments of the ISO's own menu. Kali Live boots the same way.
+- Pop!_OS 26.04 (dracut live image) boots from exFAT with an add-on holding
+  the exfat module of its kernel; it previously went through the ISO's own
+  menu and could not find its ISO.
+- `qemu-test.py --qmp SOCKET` opens a QMP control socket, to script
+  screenshots and key presses while testing the disk.
+- `examples/local.cfg`: the internal-disk entry falls back to searching for
+  the Debian boot loader when the volume ID is not found.
+
+### Changed
+- Kernel arguments that are one whole GRUB variable in the ISO's menu
+  (`$extra_kernel_parameters`, `${locale_opts}`) are dropped instead of
+  making the ISO refused: they are unset in the generated menu anyway.
+- Other live-boot ISOs (`live/vmlinuz`) are no longer skipped: they get the
+  same entry as Debian Live. It only boots if their initrd ships the exfat
+  module.
+- `unmkinitramfs` failing only because device nodes cannot be created
+  unprivileged (dracut initrds) no longer refuses the ISO; this also applies
+  to casper ISOs.
+
+### Known limitations
+- The new entries were checked on the real disk booted under `qemu-test.py`
+  (Debian 13 DVD installed to the end and rebooted, Debian Live 13, Kali
+  Live, Pop!_OS 26.04), not yet on a physical PC.
+- Dropping whole-variable kernel arguments can leave an entry incomplete if
+  the ISO's menu kept a required argument in such a variable.
+- The script run inside debian-installer has no behavioural test, only a
+  syntax check and a read-only check.
+
 ## [0.3.1] - 2026-11-24
 
 ### Fixed
