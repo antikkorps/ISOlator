@@ -38,6 +38,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--memory", type=int,
                    default=default_memory(Path("/proc/meminfo").read_text()),
                    help="MiB (default: half the host RAM, at most 4096)")
+    p.add_argument("--qmp", type=Path, metavar="SOCKET",
+                   help="also open a QMP control socket there (scripted screenshots and keys)")
     return p.parse_args()
 
 
@@ -54,7 +56,7 @@ def run_vm(args: argparse.Namespace, fd: int) -> int:
         vars_file = Path(tmp) / "OVMF_VARS.fd"
         shutil.copyfile(OVMF_VARS, vars_file)
         spec = VmSpec(device_fd=fd, vars_file=vars_file, memory_mb=args.memory,
-                      target=args.target,
+                      target=args.target, qmp=args.qmp,
                       kvm=os.access("/dev/kvm", os.R_OK | os.W_OK))
         return subprocess.run(qemu_command(spec), pass_fds=(fd,)).returncode
 

@@ -54,6 +54,13 @@ class QemuCommandTest(unittest.TestCase):
         drives = option_values(qemu_command(spec(target=Path("/t/x,format=raw"))), "-drive")
         self.assertIn("if=none,id=target,format=qcow2,file=/t/x,,format=raw", drives)
 
+    def test_no_control_socket_by_default(self):
+        self.assertNotIn("-qmp", qemu_command(spec()))
+
+    def test_control_socket_is_a_unix_socket_qemu_does_not_wait_on(self):
+        argv = qemu_command(spec(qmp=Path("/run/user/1000/a,b.sock")))
+        self.assertIn("unix:/run/user/1000/a,,b.sock,server=on,wait=off", option_values(argv, "-qmp"))
+
     def test_accelerator_falls_back_to_tcg(self):
         self.assertIn("q35,accel=kvm", option_values(qemu_command(spec()), "-machine"))
         self.assertIn("q35,accel=tcg",

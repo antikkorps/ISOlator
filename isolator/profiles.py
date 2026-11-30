@@ -7,49 +7,18 @@ from __future__ import annotations
 
 import configparser
 import re
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from isolator import addon as addons
 from isolator.addon import AddonError, build_casper_addon, casper_file, missing_tools
+from isolator.archiso import archiso
 from isolator.casper import PatchError
+from isolator.debian import debian_installer, live_boot
 from isolator.iso9660 import Iso
-
-# Anything reaching a GRUB script is restricted to these characters: no
-# space, quote, $, ; or backtick, so ISO content cannot inject commands.
-# \Z, not $: "$" also matches before a trailing newline.
-SAFE_PATH = re.compile(r"^[A-Za-z0-9._+/-]+\Z")
-SAFE_ARG = re.compile(r"^[A-Za-z0-9._+/=:,-]+\Z")
-SAFE_CLASS = re.compile(r"^[a-z0-9_-]+\Z")
-ISO_SCAN = "iso-scan/filename=$iso"
-
-
-@dataclass
-class Result:
-    title: str = ""
-    css_class: str = ""
-    body: str = ""            # GRUB lines inside the menuentry, after loopback
-    refusal: str = ""         # non-empty: recognised but not bootable
-    addon: bytes | None = None  # extra initrd, referenced as $addon in body
-    category: str = "live"    # "install" or "live": picks the automatic submenu
-
-
-def readable_name(filename: str) -> str:
-    """"Fedora-Workstation-Live-45-1.4.x86_64.iso" -> "Fedora Workstation Live 45 1.4"."""
-    s = re.sub(r"\.iso$", "", filename, flags=re.I)
-    s = re.sub(r"[._-]?(x86_64|amd64|64bit|x64)\b", "", s, flags=re.I)
-    s = re.sub(r"[-_]+", " ", s).strip()
-    return s[:1].upper() + s[1:]
-
-
-def grub_path(iso: Iso, path: str) -> str:
-    """Name of a file of the ISO as recorded in it, checked before it goes
-    into a GRUB script: Rock Ridge names may contain newlines or quotes."""
-    name = iso.real_name(path)
-    if not SAFE_PATH.match(name):
-        raise ValueError(f"unsafe file name in the ISO: {name!r}")
-    return name
-
+# Re-exported: the whitelists and Result are imported from here elsewhere.
+from isolator.profile_base import (SAFE_ARG, SAFE_CLASS, SAFE_PATH, Result,  # noqa: F401
+                                   grub_path, menu_args, own_menu, readable_name)
 
 def anaconda(iso: Iso, rel: str, **_) -> Result | None:
     """Anaconda installers: Rocky, Alma, RHEL, CentOS Stream, Fedora Server."""
@@ -94,27 +63,6 @@ def fedora_live(iso: Iso, rel: str, **_) -> Result | None:
               f"    initrd (loop)/{i}\n"))
 
 
-def casper_args(cfg: str) -> str:
-    """Kernel arguments of the first `linux` line of the ISO's own menu."""
-    m = re.search(r"^\s*linux\s+\S+(.*)$", cfg, re.M)
-    if not m:
-        raise ValueError("no linux line in the ISO's GRUB menu")
-    args = [ISO_SCAN if a == "iso-scan/filename=${iso_path}" else a for a in m.group(1).split()]
-    for a in args:
-        if a != ISO_SCAN and not SAFE_ARG.match(a):
-            raise ValueError(f"unsafe kernel argument in the ISO's menu: {a!r}")
-    if ISO_SCAN not in args:
-        args.insert(0, ISO_SCAN)
-    return " ".join(args)
-
-
-def _casper_menu(iso: Iso) -> str:
-    cfg = iso.read("boot/grub/loopback.cfg") if iso.has("boot/grub/loopback.cfg") else ""
-    if not re.search(r"^\s*linux\s", cfg, re.M) and iso.has("boot/grub/grub.cfg"):
-        cfg = iso.read("boot/grub/grub.cfg")
-    return cfg
-
-
 def casper(iso: Iso, rel: str, build_addon: Callable[[Iso], bytes] = build_casper_addon, **_) -> Result | None:
     """Ubuntu, Mint and derivatives: booted with an extra initrd adding exFAT."""
     if not iso.has("casper/vmlinuz"):
@@ -122,7 +70,7 @@ def casper(iso: Iso, rel: str, build_addon: Callable[[Iso], bytes] = build_caspe
     if build_addon is build_casper_addon and missing_tools():
         return Result(refusal=f"missing host tools: {', '.join(missing_tools())}")
     try:
-        args = casper_args(_casper_menu(iso))
+        args = menu_args(own_menu(iso))
         kernel = grub_path(iso, "casper/vmlinuz")
         initrd = grub_path(iso, casper_file(iso, "initrd"))
         addon = build_addon(iso)
@@ -130,6 +78,47 @@ def casper(iso: Iso, rel: str, build_addon: Callable[[Iso], bytes] = build_caspe
         return Result(refusal=f"casper: {err}")
     return Result(
         title=f"{readable_name(Path(rel).name)} - live", css_class="ubuntu",
+        body=(f"    linux  (loop)/{kernel} {args}\n"
+              f"    initrd (loop)/{initrd} $addon\n"),
+        addon=addon)
+
+
+_FIRST_LINUX = re.compile(r"^[ \t]*linux[ \t]+/(\S+)(.*)$", re.M)
+
+
+def _dracut_entry(cfg: str) -> tuple[str, str, str] | None:
+    """Kernel, initrd and squashfs of the menu's first entry when it is a
+    dracut live image in a directory, else None. All three are read from
+    that one entry: mixing entries would pair a kernel with foreign modules."""
+    linux = _FIRST_LINUX.search(cfg)
+    live_dir = re.search(r"\brd\.live\.dir=/(\S+)", linux.group(2)) if linux else None
+    if not live_dir:
+        return None
+    initrd = re.search(r"^[ \t]*initrd[ \t]+/(\S+)", cfg[linux.end():], re.M)
+    if not initrd:
+        raise ValueError("no initrd line in the ISO's GRUB menu")
+    image = re.search(r"\brd\.live\.squashimg=(\S+)", linux.group(2))
+    squashfs = f"{live_dir.group(1)}/{image.group(1) if image else 'squashfs.img'}"
+    return linux.group(1), initrd.group(1), squashfs
+
+
+def dracut_dir_live(iso: Iso, rel: str, build_dracut_addon: Callable = addons.build_dracut_addon, **_) -> Result | None:
+    """Pop!_OS 26.04+: a dracut live image kept in a directory of the ISO
+    (rd.live.dir=). Its initrd finds the ISO itself but cannot read exFAT."""
+    try:
+        cfg = own_menu(iso)
+        entry = _dracut_entry(cfg)
+        if entry is None:
+            return None
+        if build_dracut_addon is addons.build_dracut_addon and missing_tools():
+            return Result(refusal=f"missing host tools: {', '.join(missing_tools())}")
+        kernel, initrd, squashfs = (grub_path(iso, p) for p in entry)
+        args = menu_args(cfg)
+        addon = build_dracut_addon(iso, initrd, squashfs)
+    except (ValueError, OSError, AddonError) as err:
+        return Result(refusal=f"dracut live: {err}")
+    return Result(
+        title=f"{readable_name(Path(rel).name)} - live", css_class="pop",
         body=(f"    linux  (loop)/{kernel} {args}\n"
               f"    initrd (loop)/{initrd} $addon\n"),
         addon=addon)
@@ -159,11 +148,11 @@ def loopback(iso: Iso, rel: str, **_) -> Result | None:
 
 # Order matters: most specific first.
 PROFILES = [
-    anaconda, fedora_live, casper,
-    _refuse(("install.amd/vmlinuz",), "debian-installer: exFAT not supported yet"),
-    _refuse(("live/vmlinuz",), "live-boot: exFAT not supported yet"),
+    anaconda, fedora_live, casper, debian_installer, live_boot, dracut_dir_live,
     _refuse(("sources/install.wim", "sources/install.esd"), "Windows: not bootable through GRUB loopback"),
     loopback,
+    # After loopback: an archiso that brings its own GRUB menu keeps using it.
+    archiso,
 ]
 
 

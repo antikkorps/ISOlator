@@ -51,13 +51,14 @@ def safe_path(base: Path, rel: str) -> Path:
     return path
 
 
-def find_initrd_root(unpacked: Path) -> Path:
+def find_initrd_root(unpacked: Path, marker: str = "scripts/casper-helpers") -> Path:
     """unmkinitramfs puts each concatenated archive in its own directory
-    (early/, main/...) or everything at the top when there is only one."""
+    (early/, main/...) or everything at the top when there is only one.
+    `marker` is a file only the main archive of the expected family has."""
     for candidate in [unpacked, *sorted(p for p in unpacked.iterdir() if p.is_dir())]:
-        if (candidate / "scripts/casper-helpers").is_file():
+        if (candidate / marker).is_file():
             return candidate
-    raise FileNotFoundError("scripts/casper-helpers not found in the initrd")
+    raise FileNotFoundError(f"{marker} not found in the initrd")
 
 
 def kernel_version(root: Path) -> str:
@@ -79,5 +80,10 @@ def snapshot(directory: Path) -> dict[str, bytes]:
 
 
 def changed_files(directory: Path, before: dict[str, bytes]) -> list[str]:
+    """Index files to ship after depmod. Never modules.builtin*: adding a
+    module cannot change them, but depmod empties them when the initrd has
+    no modules.builtin to rebuild them from (mkinitcpio), and shipping that
+    would make modprobe fail on every built-in module."""
     after = snapshot(directory)
-    return sorted(name for name, digest in after.items() if before.get(name) != digest)
+    return sorted(name for name, digest in after.items()
+                  if before.get(name) != digest and not name.startswith("modules.builtin"))

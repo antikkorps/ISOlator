@@ -2,8 +2,8 @@
 """gen-menu.py - generate the GRUB menu of the multiboot disk from its ISOs.
 
 Each ISO is read in place (built-in ISO9660 reader: no mount, no sudo) and
-recognised by its content. Casper ISOs (Ubuntu, Mint) also get an extra
-initrd in multiboot/addons/ that adds exFAT support.
+recognised by its content. Casper ISOs (Ubuntu, Mint) and Debian installer
+ISOs also get an extra initrd in multiboot/addons/ that adds exFAT support.
 
 Usage:
     ./gen-menu.py                    # writes /media/$USER/MULTIBOOT/multiboot/menu.cfg

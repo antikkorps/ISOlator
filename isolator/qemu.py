@@ -30,6 +30,7 @@ class VmSpec:
     memory_mb: int
     target: Path | None
     kvm: bool
+    qmp: Path | None = None
 
 
 def _firmware(vars_file: Path) -> list[str]:
@@ -65,4 +66,8 @@ def qemu_command(spec: VmSpec) -> list[str]:
             *_firmware(spec.vars_file), *_usb_disk(spec.device_fd)]
     if spec.target is not None:
         argv += _target_disk(spec.target)
+    if spec.qmp is not None:
+        # Lets a script watch and drive the VM (screenshots, keys). The USB
+        # disk stays read-only whatever is sent: QEMU only holds an O_RDONLY fd.
+        argv += ["-qmp", f"unix:{_escape(spec.qmp)},server=on,wait=off"]
     return argv
