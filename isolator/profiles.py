@@ -12,6 +12,7 @@ from typing import Callable
 
 from isolator import addon as addons
 from isolator.addon import AddonError, build_casper_addon, casper_file, missing_tools
+from isolator.archiso import archiso
 from isolator.casper import PatchError
 from isolator.debian import debian_installer, live_boot
 from isolator.iso9660 import Iso
@@ -150,6 +151,8 @@ PROFILES = [
     anaconda, fedora_live, casper, debian_installer, live_boot, dracut_dir_live,
     _refuse(("sources/install.wim", "sources/install.esd"), "Windows: not bootable through GRUB loopback"),
     loopback,
+    # After loopback: an archiso that brings its own GRUB menu keeps using it.
+    archiso,
 ]
 
 

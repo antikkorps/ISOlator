@@ -23,6 +23,7 @@ from isolator.iso9660 import Iso
 
 TOOLS = ("unmkinitramfs", "unsquashfs", "depmod")
 DRACUT_MARKER = "usr/sbin/iso-scan"
+ARCHISO_MARKER = "hooks/archiso_loop_mnt"
 _MKNOD = re.compile(r"^cpio: .*: Cannot mknod: Operation not permitted\Z")
 
 
@@ -99,6 +100,27 @@ def _initrd_tree(iso: Iso, initrd: str, marker: str, work: Path) -> Path:
     return find_initrd_root(work / "unpacked", marker)
 
 
+def adopt_modules(unpacked: Path, root: Path, version: str) -> None:
+    """mkinitcpio keeps the kernel modules in an uncompressed first archive
+    and their indexes in the main one: bring the modules next to the indexes
+    so depmod sees the whole set. Nothing is done when `root` has its own."""
+    target = safe_path(root, f"{MODULES}/{version}/kernel")
+    # Only between the directories unmkinitramfs made for each archive: in a
+    # single-archive initrd the "siblings" would be the ISO's own directories,
+    # and a symlink among them could point at host files.
+    if target.exists() or root.parent != unpacked:
+        return
+    for other in sorted(p for p in unpacked.iterdir()
+                        if p.is_dir() and not p.is_symlink() and p != root):
+        try:
+            source = safe_path(other, f"{MODULES}/{version}/kernel")
+        except ValueError:
+            continue
+        if source.is_dir():
+            source.rename(target)
+            return
+
+
 def _exfat_files(iso: Iso, root: Path, squashfs: list[str], work: Path) -> dict[str, tuple[bytes, int]]:
     """The exfat module of the initrd's kernel, plus the modules.* indexes
     that depmod changed once it was added to the unpacked initrd."""
@@ -134,4 +156,15 @@ def build_dracut_addon(iso: Iso, initrd: str, squashfs: str) -> bytes:
     with tempfile.TemporaryDirectory(prefix="isolator-") as tmp:
         work = Path(tmp)
         root = _initrd_tree(iso, initrd, DRACUT_MARKER, work)
+        return build_newc(_exfat_files(iso, root, [squashfs], work))
+
+
+def build_archiso_addon(iso: Iso, initrd: str, squashfs: str) -> bytes:
+    """For an archiso (mkinitcpio) initrd: its archiso_loop_mnt hook mounts
+    the partition and loops the ISO (img_dev=, img_loop=), but the initrd
+    has no exfat module."""
+    with tempfile.TemporaryDirectory(prefix="isolator-") as tmp:
+        work = Path(tmp)
+        root = _initrd_tree(iso, initrd, ARCHISO_MARKER, work)
+        adopt_modules(work / "unpacked", root, kernel_version(root))
         return build_newc(_exfat_files(iso, root, [squashfs], work))

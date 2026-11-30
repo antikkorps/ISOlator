@@ -48,6 +48,24 @@ def fake_dracut_addon(iso, initrd, squashfs):
     return f"DRACUT:{initrd}:{squashfs}".encode()
 
 
+EOS_ENTRY = (b"title   EndeavourOS\nsort-key  A\nlinux   /arch/boot/x86_64/vmlinuz-linux\n"
+             b"initrd  /arch/boot/x86_64/initramfs-linux.img\n"
+             b"options archisobasedir=arch archisosearchuuid=2026-08-15-14-13-08-00 cow_spacesize=10G "
+             b"copytoram=n module_blacklist=pcspkr,nvidia nouveau.modeset=1\n")
+
+
+def eos_tree(entry=EOS_ENTRY, **extra):
+    return {"arch": {"boot": {"x86_64": {"vmlinuz-linux": b"k", "initramfs-linux.img": b"i"}},
+                     "x86_64": {"airootfs.sfs": b"s"}},
+            "loader": {"loader.conf": b"default archiso-x86_64-linux.conf\ntimeout 10\n",
+                       "entries": {"archiso-x86_64-linux.conf": entry, "fallback.conf": b"title f\n"}},
+            **extra}
+
+
+def fake_archiso_addon(iso, initrd, squashfs):
+    return f"ARCH:{initrd}:{squashfs}".encode()
+
+
 def fake_di_addon(iso, initrd):
     return b"DI:" + initrd.encode()
 
@@ -63,7 +81,8 @@ class ProfilesTest(unittest.TestCase):
         path = build_iso(Path(self.tmp.name) / "t.iso", {**EFI, **tree}, label=label)
         with Iso(path) as iso:
             return detect(iso, rel, build_addon=fake_addon, build_di_addon=fake_di_addon,
-                          build_dracut_addon=fake_dracut_addon)
+                          build_dracut_addon=fake_dracut_addon,
+                          build_archiso_addon=fake_archiso_addon)
 
     def test_anaconda(self):
         r = self.detect({".treeinfo": b"[release]\nname = Rocky Linux\nversion = 10.3\nshort = Rocky\n",
@@ -215,6 +234,46 @@ class ProfilesTest(unittest.TestCase):
 
     def test_pop_os_without_its_squashfs_is_refused(self):
         self.assertIn("dracut live", self.detect(self.pop_tree(**{"filesystem.squashfs": None})).refusal)
+
+    def test_archiso_without_loopback_cfg_boots_through_img_loop(self):
+        r = self.detect(eos_tree(), rel="/x/EndeavourOS_Titan-Nova-2026.08.15.iso")
+        self.assertEqual((r.title, r.css_class), ("EndeavourOS Titan Nova 2026.08.15 - live", "arch"))
+        # The search by ISO UUID is dropped: the loop device is handed over directly.
+        self.assertIn("linux  (loop)/arch/boot/x86_64/vmlinuz-linux img_dev=/dev/disk/by-label/$isolabel "
+                      "img_loop=$iso archisobasedir=arch cow_spacesize=10G copytoram=n "
+                      "module_blacklist=pcspkr,nvidia nouveau.modeset=1\n", r.body)
+        self.assertIn("initrd (loop)/arch/boot/x86_64/initramfs-linux.img $addon\n", r.body)
+        self.assertEqual(r.addon, b"ARCH:arch/boot/x86_64/initramfs-linux.img:arch/x86_64/airootfs.sfs")
+
+    def test_archiso_with_loopback_cfg_keeps_using_the_iso_menu(self):
+        r = self.detect(eos_tree(boot={"grub": {"loopback.cfg": b"menuentry x {}\n"}}))
+        self.assertIn("(ISO menu)", r.title)
+
+    def test_archiso_refusals(self):
+        unsafe = EOS_ENTRY.replace(b"copytoram=n", b"copytoram=n;reboot")
+        self.assertIn("unsafe kernel argument", self.detect(eos_tree(unsafe)).refusal)
+        no_initrd = EOS_ENTRY.replace(b"initrd  /arch/boot/x86_64/initramfs-linux.img\n", b"")
+        self.assertIn("no initrd", self.detect(eos_tree(no_initrd)).refusal)
+        erofs = eos_tree()
+        erofs["arch"]["x86_64"] = {"airootfs.erofs": b"e"}
+        self.assertIn("airootfs.sfs", self.detect(erofs).refusal)
+        unsafe_kernel = EOS_ENTRY.replace(b"/arch/boot/x86_64/vmlinuz-linux", b"/arch/boot/x86_64/no-such")
+        self.assertIn("archiso", self.detect(eos_tree(unsafe_kernel)).refusal)
+
+    def test_archiso_own_locators_cannot_override_ours(self):
+        entry = EOS_ENTRY.replace(b"copytoram=n", b"copytoram=n img_dev=/dev/sda1 img_loop=/evil.iso img_label=X")
+        body = self.detect(eos_tree(entry)).body
+        self.assertEqual(body.count("img_"), 2)
+        self.assertNotIn("evil", body)
+
+    def test_archiso_default_entry_may_be_a_glob_and_last_basedir_wins(self):
+        tree = eos_tree(EOS_ENTRY.replace(b"archisobasedir=arch", b"archisobasedir=nope archisobasedir=arch"))
+        tree["loader"]["loader.conf"] = b"default archiso-x86_64-*\n"
+        tree["loader"]["entries"]["aaa.conf"] = b"title a\nlinux /nope\noptions archisobasedir=nope\n"
+        self.assertEqual(self.detect(tree).addon, b"ARCH:arch/boot/x86_64/initramfs-linux.img:arch/x86_64/airootfs.sfs")
+
+    def test_systemd_boot_iso_that_is_not_archiso_stays_unknown(self):
+        self.assertIsNone(self.detect(eos_tree(b"title x\nlinux /vmlinuz\noptions root=/dev/sda1\n")))
 
     def test_unknown_iso(self):
         self.assertIsNone(self.detect({"README": b"hi"}))

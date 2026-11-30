@@ -57,6 +57,7 @@ ISOs are identified by content, not by name:
 | Debian installer (netinst, CD, DVD) | `install.amd/vmlinuz` | OK, with an exFAT add-on (below) |
 | Debian Live, Kali Live (live-boot) | `live/vmlinuz*` | OK |
 | Pop!_OS 26.04 (dracut live in a directory) | `rd.live.dir=` in the ISO's menu | OK, with an exFAT add-on (below) |
+| archiso without `loopback.cfg` (EndeavourOS) | `loader/entries/` with `archisobasedir=` | OK, with an exFAT add-on (below) |
 | Windows | `sources/install.wim` | skipped |
 | ISO without `BOOTX64.EFI` (arm64) | — | skipped |
 
@@ -101,6 +102,14 @@ Pop!_OS 26.04 boots a dracut live image whose initrd already looks for its
 ISO (`iso-scan/filename=`) but ships no exfat module. The add-on is the casper
 one without the script patch: the `exfat.ko` of the initrd's kernel, taken
 from the ISO's squashfs, and `modules.*` regenerated with `depmod`.
+
+### The archiso exFAT add-on (EndeavourOS)
+
+An archiso image with no `loopback.cfg` only has a systemd-boot menu. Its
+default entry is rebuilt as a GRUB entry using archiso's own loop-mount hook
+(`img_dev=`, `img_loop=`), and the add-on brings the missing exfat module the
+same way, from the ISO's `airootfs.sfs`. archiso images that do ship a
+`loopback.cfg` (CachyOS, SystemRescue) keep using their own menu.
 
 ## Verifying ISOs
 

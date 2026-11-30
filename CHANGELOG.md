@@ -16,6 +16,9 @@ All notable changes to ISOlator are documented here. The format follows
 - Pop!_OS 26.04 (dracut live image) boots from exFAT with an add-on holding
   the exfat module of its kernel; it previously went through the ISO's own
   menu and could not find its ISO.
+- archiso ISOs without a `loopback.cfg` (EndeavourOS) are recognised: their
+  systemd-boot entry is rebuilt for GRUB with archiso's loop-mount arguments
+  and an add-on holding the exfat module.
 - `qemu-test.py --qmp SOCKET` opens a QMP control socket, to script
   screenshots and key presses while testing the disk.
 - `examples/local.cfg`: the internal-disk entry falls back to searching for
@@ -31,11 +34,13 @@ All notable changes to ISOlator are documented here. The format follows
 - `unmkinitramfs` failing only because device nodes cannot be created
   unprivileged (dracut initrds) no longer refuses the ISO; this also applies
   to casper ISOs.
+- Add-ons never carry `modules.builtin*`: on an initrd without a text
+  `modules.builtin` (mkinitcpio), `depmod` writes them empty.
 
 ### Known limitations
 - The new entries were checked on the real disk booted under `qemu-test.py`
   (Debian 13 DVD installed to the end and rebooted, Debian Live 13, Kali
-  Live, Pop!_OS 26.04), not yet on a physical PC.
+  Live, Pop!_OS 26.04, EndeavourOS), not yet on a physical PC.
 - Dropping whole-variable kernel arguments can leave an entry incomplete if
   the ISO's menu kept a required argument in such a variable.
 - The script run inside debian-installer has no behavioural test, only a

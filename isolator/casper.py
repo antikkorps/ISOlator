@@ -80,5 +80,10 @@ def snapshot(directory: Path) -> dict[str, bytes]:
 
 
 def changed_files(directory: Path, before: dict[str, bytes]) -> list[str]:
+    """Index files to ship after depmod. Never modules.builtin*: adding a
+    module cannot change them, but depmod empties them when the initrd has
+    no modules.builtin to rebuild them from (mkinitcpio), and shipping that
+    would make modprobe fail on every built-in module."""
     after = snapshot(directory)
-    return sorted(name for name, digest in after.items() if before.get(name) != digest)
+    return sorted(name for name, digest in after.items()
+                  if before.get(name) != digest and not name.startswith("modules.builtin"))
