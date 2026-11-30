@@ -6,6 +6,8 @@ All notable changes to ISOlator are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-30
+
 ### Added
 - Debian installer ISOs (netinst, CD, DVD) boot from exFAT: an add-on initrd
   built from the ISO itself brings the `loop` and `exfat` modules (from the
@@ -40,7 +42,9 @@ All notable changes to ISOlator are documented here. The format follows
 ### Known limitations
 - The new entries were checked on the real disk booted under `qemu-test.py`
   (Debian 13 DVD installed to the end and rebooted, Debian Live 13, Kali
-  Live, Pop!_OS 26.04, EndeavourOS), not yet on a physical PC.
+  Live, Pop!_OS 26.04, EndeavourOS, and Linux Mint again after the add-on
+  changes), not yet on a physical PC. Pop!_OS and Ubuntu were not booted
+  again after the last changes to their add-on code.
 - Dropping whole-variable kernel arguments can leave an entry incomplete if
   the ISO's menu kept a required argument in such a variable.
 - The script run inside debian-installer has no behavioural test, only a
@@ -169,7 +173,8 @@ First public release.
   images and their initrds, but not yet booted on real hardware.
 - Debian installer / Debian Live, Windows and arm64 ISOs are not bootable yet.
 
-[Unreleased]: https://github.com/antikkorps/ISOlator/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/antikkorps/ISOlator/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/antikkorps/ISOlator/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/antikkorps/ISOlator/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/antikkorps/ISOlator/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/antikkorps/ISOlator/compare/v0.1.2...v0.2.0
