@@ -41,8 +41,11 @@ Semantic Versioning; tags are annotated `vX.Y.Z` on `main`.
    (e.g. what was not tested on real hardware). Update the compare links at
    the bottom.
 2. Set `__version__` in `isolator/__init__.py`.
-3. Run the "Before pushing" command, commit `Release X.Y.Z`, push `main`.
-4. `git tag -a vX.Y.Z -m "ISOlator X.Y.Z"` and `git push origin vX.Y.Z`.
+3. `main` only accepts pull requests (repository ruleset): on a
+   `release/X.Y.Z` branch, run the "Before pushing" command, commit
+   `Release X.Y.Z`, push the branch and open a PR; the maintainer merges it.
+4. On the updated `main`: `git tag -a vX.Y.Z -m "ISOlator X.Y.Z"` and
+   `git push origin vX.Y.Z`.
 5. Release notes = that changelog section, nothing else:
    `awk '/^## \[X.Y.Z\]/{f=1;next} /^## \[|^\[Unreleased\]:/{f=0} f' CHANGELOG.md > notes.md`
    then `gh release create vX.Y.Z --title "ISOlator X.Y.Z" --notes-file notes.md --verify-tag`.
