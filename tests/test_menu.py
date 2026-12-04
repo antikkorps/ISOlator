@@ -3,9 +3,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from isolator.config import MenuConfig
+from isolator.config import MenuConfig, Theme
 from isolator.menu import addon_name, analyse, arrange, entry, render, settings, write
 from isolator.profiles import Result
+from isolator.theme import FONT_SRC, grub_setup
 from tests.isobuilder import build_iso
 
 EFI = {"EFI": {"BOOT": {"BOOTX64.EFI": b"efi"}}}
@@ -18,7 +19,7 @@ class EntryTest(unittest.TestCase):
     def test_entry_is_conditional_on_the_iso(self):
         out = entry("/a/b.iso", Result(title='Bad "title" $x', css_class="arch", body="    x\n"))
         self.assertIn("if [ -f ($isopart)$iso ]; then", out)
-        self.assertIn('menuentry "Bad title x" --class arch --id /a/b.iso {', out)
+        self.assertIn('menuentry "Bad title x" --class arch --class linux --id /a/b.iso {', out)
         self.assertNotIn("addon", out)
 
     def test_entry_with_addon(self):
@@ -43,6 +44,16 @@ class EntryTest(unittest.TestCase):
             f.flush()
             subprocess.run(["grub-script-check", f.name], check=True)
 
+    def test_theme_setup_comes_before_the_entries(self):
+        menu = render([("/a.iso", Result(title="A", css_class="a", body=""))],
+                      MenuConfig(theme=Theme()))
+        self.assertIn(grub_setup(Theme()), menu)
+        self.assertLess(menu.index("set theme="), menu.index("menuentry"))
+
+    def test_no_theme_leaves_the_text_menu(self):
+        menu = render([("/a.iso", Result(title="A", css_class="a", body=""))])
+        self.assertNotIn("set theme=", menu)
+
 
 def results(*rels_titles):
     return [(rel, Result(title=title, css_class="x", body="")) for rel, title in rels_titles]
@@ -51,7 +62,7 @@ def results(*rels_titles):
 class EntryIdTest(unittest.TestCase):
     def test_entry_has_the_iso_path_as_id(self):
         out = entry("/a/b.iso", Result(title="B", css_class="arch", body=""))
-        self.assertIn('menuentry "B" --class arch --id /a/b.iso {', out)
+        self.assertIn('menuentry "B" --class arch --class linux --id /a/b.iso {', out)
 
 
 class ArrangeTest(unittest.TestCase):
@@ -145,6 +156,12 @@ class DiskTest(unittest.TestCase):
         self.assertIn("set addon=", (self.root / "multiboot/menu.cfg").read_text())
         self.assertEqual((self.root / "multiboot/menu.cfg.bak").read_text(), "old")
         self.assertEqual((self.root / "multiboot/addons" / addon_name("/ubuntu.iso")).read_bytes(), b"ADDON")
+        self.assertFalse((self.root / "multiboot/theme").exists())
+
+    @unittest.skipUnless(FONT_SRC.exists(), "grub-common not installed")
+    def test_write_generates_the_theme(self):
+        write(self.root, [], MenuConfig(theme=Theme(accent="amber")))
+        self.assertIn("ISOlator", (self.root / "multiboot/theme/theme.txt").read_text())
 
 
 if __name__ == "__main__":

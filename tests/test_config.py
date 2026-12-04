@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from isolator.config import ConfigError, MenuConfig, Submenu, load_config, parse_config
+from isolator.config import ConfigError, MenuConfig, Submenu, Theme, load_config, parse_config
 
 
 class ParseConfigTest(unittest.TestCase):
@@ -118,10 +118,35 @@ class SubmenuConfigTest(unittest.TestCase):
         self.assertRefused('[menu]\nsubmenu = "T"\n', "submenu")
 
 
+class ThemeConfigTest(unittest.TestCase):
+    def assertRefused(self, text, word):
+        with self.assertRaises(ConfigError) as ctx:
+            parse_config(text)
+        self.assertIn(word, str(ctx.exception))
+
+    def test_no_theme_section_means_no_theme(self):
+        self.assertIsNone(parse_config("[menu]\ntimeout = 5\n").theme)
+
+    def test_empty_section_enables_the_default_theme(self):
+        self.assertEqual(parse_config("[theme]\n").theme, Theme(name="retro", accent="green"))
+
+    def test_amber_accent(self):
+        self.assertEqual(parse_config('[theme]\naccent = "amber"\n').theme.accent, "amber")
+
+    def test_unknown_name_accent_or_key_is_refused(self):
+        self.assertRefused('[theme]\nname = "modern"\n', "theme.name")
+        self.assertRefused('[theme]\naccent = "#ff0000"\n', "theme.accent")
+        self.assertRefused('[theme]\ncolour = "green"\n', "colour")
+
+    def test_theme_must_be_a_table(self):
+        self.assertRefused('theme = "retro"\n', "[theme]")
+
+
 class ExampleTest(unittest.TestCase):
     def test_shipped_example_is_valid_and_uses_submenus(self):
         cfg = load_config(Path(__file__).parent.parent / "examples" / "isolator.toml")
         self.assertTrue(cfg.submenu)
+        self.assertIsNotNone(cfg.theme)
 
 
 if __name__ == "__main__":

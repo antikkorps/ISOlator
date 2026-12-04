@@ -38,9 +38,9 @@ everything is a script you can read.
 2. Copy ISOs anywhere on `MULTIBOOT` (names without spaces or accents).
 3. `./gen-menu.py` (or `--dry-run` to preview without writing).
 4. Hand-written entries: `multiboot/local.cfg` on the disk (example in `examples/local.cfg`).
-   Menu settings (timeout, default entry, order, hidden entries, submenus):
-   `multiboot/isolator.toml` (example in `examples/isolator.toml`), then
-   re-run `./gen-menu.py`.
+   Menu settings (timeout, default entry, order, hidden entries, submenus,
+   theme): `multiboot/isolator.toml` (example in `examples/isolator.toml`),
+   then re-run `./gen-menu.py`.
 5. Optional, recommended: download each distribution's checksum file and its
    signature next to the ISO, then run `./verify-isos.py`.
 
@@ -111,6 +111,24 @@ default entry is rebuilt as a GRUB entry using archiso's own loop-mount hook
 same way, from the ISO's `airootfs.sfs`. archiso images that do ship a
 `loopback.cfg` (CachyOS, SystemRescue) keep using their own menu.
 
+## Retro theme
+
+Add a `[theme]` section to `multiboot/isolator.toml` and `gen-menu.py` writes
+a graphical theme to `multiboot/theme/`: an ASCII-art banner, a framed menu,
+a three-letter tag per distribution family (`DEB`, `UBU`, `FED`…), a
+countdown, in green or amber on black.
+
+```toml
+[theme]
+accent = "amber"    # or "green" (default)
+```
+
+Nothing in it is a stored binary: the PNG images are drawn by Python code
+(`isolator/png.py`, `isolator/icons.py`), the font is the Unifont that
+`grub-common` ships. Distribution logos are not used: they are trademarks.
+If the graphical terminal cannot start, GRUB keeps its text menu, in matching
+colours. The font covers ASCII only: keep ISO titles free of accents.
+
 ## Verifying ISOs
 
 Put the files exactly as published next to the ISO; rename them freely if two
@@ -165,8 +183,9 @@ Test ISOs are generated in Python at test time (`tests/isobuilder.py`).
 - [ ] Full GRUB customisation, driven by a user config file on the disk:
   - [x] timeout, default entry, entry order, hidden entries (`isolator.toml`)
   - [x] submenus: automatic (installers, live systems) and custom (`isolator.toml`)
-  - ISOlator theme (background, fonts, colours, layout), with alternative themes
-  - per-distribution icons through `--class`
+  - [x] ISOlator retro theme (banner, colours, layout), green or amber
+  - [x] per-distribution icons through `--class`
+  - alternative themes
   - menu title / branding
   - resolution / `gfxmode`, keyboard layout (AZERTY…)
   - theme preview without rebooting (QEMU/OVMF)
