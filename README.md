@@ -115,8 +115,11 @@ same way, from the ISO's `airootfs.sfs`. archiso images that do ship a
 
 Add a `[theme]` section to `multiboot/isolator.toml` and `gen-menu.py` writes
 a graphical theme to `multiboot/theme/`: an ASCII-art banner, a framed menu,
-a three-letter tag per distribution family (`DEB`, `UBU`, `FED`…), a
-countdown, in green or amber on black.
+a three-letter tag per distribution family (`DEB`, `UBU`, `FED`, `RKY`,
+`ARC`, `POP`; `LNX` for the others, `>>>` for submenus), a countdown, in
+green or amber on black. Submenus and the console shown while an entry loads
+use the same look. The theme is rewritten on every run of `gen-menu.py`;
+remove the section to go back to GRUB's plain text menu.
 
 ```toml
 [theme]
@@ -126,8 +129,9 @@ accent = "amber"    # or "green" (default)
 Nothing in it is a stored binary: the PNG images are drawn by Python code
 (`isolator/png.py`, `isolator/icons.py`), the font is the Unifont that
 `grub-common` ships. Distribution logos are not used: they are trademarks.
-If the graphical terminal cannot start, GRUB keeps its text menu, in matching
-colours. The font covers ASCII only: keep ISO titles free of accents.
+GRUB prefers 1024x768 so that the 16-pixel font stays readable on large
+screens. If the graphical terminal cannot start, GRUB keeps its text menu, in
+matching colours. The font covers ASCII only: keep ISO titles free of accents.
 
 ## Verifying ISOs
 
