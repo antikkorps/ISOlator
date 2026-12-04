@@ -45,6 +45,11 @@ class ThemeTxtTest(unittest.TestCase):
         self.assertIn('menu_pixmap_style = "menu_*.png"', txt)
         self.assertIn(f'item_font = "{FONT_NAME}"', txt)
 
+    def test_terminal_box_has_pixmaps(self):
+        # GRUB draws this box while it runs commands (e.g. entering a
+        # submenu); without images it fails with "null src bitmap".
+        self.assertIn('terminal-box: "term_*.png"', theme_txt(GREEN))
+
     def test_countdown_label(self):
         self.assertIn('id = "__timeout__"', theme_txt(GREEN))
 
@@ -53,7 +58,8 @@ class FilesTest(unittest.TestCase):
     def test_every_referenced_pixmap_and_icon_is_generated(self):
         files = theme_files(GREEN, font=b"PFF2")
         for name in ["select_c.png", "scroll_thumb_c.png", "scroll_frame_c.png"] + [
-                f"menu_{p}.png" for p in ("nw", "n", "ne", "w", "c", "e", "sw", "s", "se")]:
+                f"{box}_{p}.png" for box in ("menu", "term")
+                for p in ("nw", "n", "ne", "w", "c", "e", "sw", "s", "se")]:
             self.assertTrue(files[name].startswith(b"\x89PNG"), name)
         for css in TAGS:
             self.assertIn(f"icons/{css}.png", files)
@@ -90,6 +96,12 @@ class GrubSetupTest(unittest.TestCase):
         # The theme only makes sense once the graphical terminal is up.
         self.assertIn("    if terminal_output gfxterm; then\n"
                       f"        set theme=($isopart)/{THEME_DIR}/theme.txt\n", setup)
+
+    def test_submenus_keep_the_theme(self):
+        # A submenu is a new context: only exported variables reach it.
+        setup = grub_setup(GREEN)
+        self.assertIn("export menu_color_normal menu_color_highlight\n", setup)
+        self.assertIn("        export theme\n", setup)
 
     def test_preferred_mode_keeps_the_16px_font_readable(self):
         self.assertIn("set gfxmode=1024x768,auto", grub_setup(GREEN))
