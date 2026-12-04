@@ -22,6 +22,10 @@ class EntryTest(unittest.TestCase):
         self.assertIn('menuentry "Bad title x" --class arch --class linux --id /a/b.iso {', out)
         self.assertNotIn("addon", out)
 
+    def test_generic_class_is_not_repeated(self):
+        out = entry("/a.iso", Result(title="A", css_class="linux", body=""))
+        self.assertIn('menuentry "A" --class linux --id /a.iso {', out)
+
     def test_entry_with_addon(self):
         out = entry("/x86_64/ubuntu.iso", Result(title="U", css_class="ubuntu", body="", addon=b"A"))
         self.assertIn(f"    set addon=($isopart)/multiboot/addons/{addon_name('/x86_64/ubuntu.iso')}\n", out)

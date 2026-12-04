@@ -41,14 +41,15 @@ def addon_name(rel: str) -> str:
 def entry(rel: str, r: Result) -> str:
     title = r.title.replace('"', "").replace("$", "").replace("\\", "")
     title = " ".join(title.split())
+    # "linux" last: GRUB themes show the icon of the first class they have
+    # one for, so unknown families still get a generic icon.
+    classes = " ".join(f"--class {c}" for c in dict.fromkeys([r.css_class, "linux"]))
     addon = f"    set addon=($isopart)/{ADDONS}/{addon_name(rel)}\n" if r.addon is not None else ""
     # `set iso` twice: once for the [ -f ] test, once inside the entry,
     # since GRUB runs the entry body later, after the loop has moved on.
     return (f"\nset iso={rel}\n"
             f"if [ -f ($isopart)$iso ]; then\n"
-            # "linux" last: GRUB themes show the icon of the first class they
-            # have one for, so unknown families still get a generic icon.
-            f'menuentry "{title}" --class {r.css_class} --class linux --id {rel} {{\n'
+            f'menuentry "{title}" {classes} --id {rel} {{\n'
             f"    set iso={rel}\n"
             f"{addon}"
             # (loop) outlives its entry: after an ISO's own menu is left with
