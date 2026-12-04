@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from isolator.profiles import SAFE_PATH
@@ -31,6 +31,16 @@ class Submenu:
 
 
 @dataclass(frozen=True)
+class Theme:
+    name: str = "retro"
+    accent: str = "green"
+
+
+THEMES = ("retro",)
+ACCENTS = ("green", "amber")
+
+
+@dataclass(frozen=True)
 class MenuConfig:
     timeout: int | None = None      # seconds; -1 waits forever
     default: str | None = None      # ISO path, also the entry's --id
@@ -38,6 +48,7 @@ class MenuConfig:
     hidden: tuple[str, ...] = ()    # glob patterns left out of the menu
     submenus: bool = False          # group the rest as Installers / Live systems
     submenu: tuple[Submenu, ...] = ()
+    theme: Theme | None = None      # None: GRUB's plain text menu
 
 
 def _timeout(value: object) -> int:
@@ -106,18 +117,33 @@ def _menu(table: dict) -> MenuConfig:
         submenu=tuple(_submenu(t) for t in subs))
 
 
+def _choice(key: str, value: object, allowed: tuple[str, ...]) -> str:
+    if value not in allowed:
+        raise ConfigError(f"theme.{key} must be one of: {', '.join(allowed)}")
+    return value
+
+
+def _theme(table: object) -> Theme:
+    if not isinstance(table, dict):
+        raise ConfigError("[theme] must be a table")
+    _refuse_unknown(table, {"name", "accent"}, "[theme]")
+    return Theme(name=_choice("name", table.get("name", "retro"), THEMES),
+                 accent=_choice("accent", table.get("accent", "green"), ACCENTS))
+
+
 def parse_config(text: str) -> MenuConfig:
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as err:
         raise ConfigError(f"invalid TOML: {err}") from None
-    unknown = set(data) - {"menu"}
+    unknown = set(data) - {"menu", "theme"}
     if unknown:
         raise ConfigError(f"unknown section(s): {', '.join(sorted(unknown))}")
     menu = data.get("menu", {})
     if not isinstance(menu, dict):
         raise ConfigError("[menu] must be a table")
-    return _menu(menu)
+    theme = _theme(data["theme"]) if "theme" in data else None
+    return replace(_menu(menu), theme=theme)
 
 
 def load_config(path: Path) -> MenuConfig:

@@ -11,8 +11,8 @@ Usage:
     ./gen-menu.py --dry-run          # print the menu, write nothing
 
 Hand-written entries go in multiboot/local.cfg on the disk; timeout, default
-entry, order, hidden entries and submenus in multiboot/isolator.toml (see
-examples/).
+entry, order, hidden entries, submenus and the theme in
+multiboot/isolator.toml (see examples/).
 """
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from pathlib import Path
 
 from isolator.config import ConfigError, MenuConfig, load_config
 from isolator.menu import analyse, arrange, check_syntax, render, resolve_default, write
+from isolator.theme import missing_font
 
 
 def report(kept, hidden, skipped) -> None:
@@ -41,6 +42,17 @@ def warn_default(cfg: MenuConfig, kept) -> None:
               " GRUB will start on the first entry", file=sys.stderr)
 
 
+def load_or_exit(root: Path) -> MenuConfig:
+    try:
+        cfg = load_config(root / "multiboot" / "isolator.toml")
+        problem = missing_font(cfg.theme)
+    except ConfigError as err:
+        problem = str(err)
+    if problem:
+        sys.exit(f"ERROR: {problem}\nNothing written: the current menu is unchanged.")
+    return cfg
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--root", type=Path, default=Path(f"/media/{getpass.getuser()}/MULTIBOOT"),
@@ -50,10 +62,7 @@ def main() -> int:
     if not (args.root / "multiboot").is_dir():
         sys.exit(f"{args.root}/multiboot not found: is the MULTIBOOT partition mounted?")
 
-    try:
-        cfg = load_config(args.root / "multiboot" / "isolator.toml")
-    except ConfigError as err:
-        sys.exit(f"ERROR: {err}\nNothing written: the current menu is unchanged.")
+    cfg = load_or_exit(args.root)
     found, skipped = analyse(args.root)
     kept, hidden = arrange(found, cfg)
     warn_default(cfg, kept)

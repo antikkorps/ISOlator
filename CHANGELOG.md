@@ -6,6 +6,18 @@ All notable changes to ISOlator are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Retro graphical theme, opt-in with a `[theme]` section in `isolator.toml`
+  (`accent = "green"` or `"amber"`): ASCII-art banner, framed menu, a
+  three-letter tag per distribution family, countdown. Generated into
+  `multiboot/theme/` by `gen-menu.py`; the images are drawn in pure Python
+  and the font is grub-common's Unifont. GRUB falls back to its text menu,
+  in matching colours, if the graphical terminal cannot start.
+
+### Changed
+- Every generated entry also carries `--class linux`, so a theme shows a
+  generic icon for families it has no icon for.
+
 ## [0.4.0] - 2026-11-30
 
 ### Added
