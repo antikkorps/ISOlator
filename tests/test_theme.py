@@ -45,6 +45,12 @@ class ThemeTxtTest(unittest.TestCase):
         self.assertIn('menu_pixmap_style = "menu_*.png"', txt)
         self.assertIn(f'item_font = "{FONT_NAME}"', txt)
 
+    def test_desktop_image_is_always_set(self):
+        # GRUB 2.12 scales the desktop image on every draw, even when there
+        # is none, and leaves "null src bitmap" pending; it surfaces when a
+        # submenu runs. A one-pixel image of the background colour avoids it.
+        self.assertIn('desktop-image: "background.png"', theme_txt(GREEN))
+
     def test_terminal_box_has_pixmaps(self):
         # GRUB draws this box while it runs commands (e.g. entering a
         # submenu); without images it fails with "null src bitmap".
@@ -57,7 +63,7 @@ class ThemeTxtTest(unittest.TestCase):
 class FilesTest(unittest.TestCase):
     def test_every_referenced_pixmap_and_icon_is_generated(self):
         files = theme_files(GREEN, font=b"PFF2")
-        for name in ["select_c.png", "scroll_thumb_c.png", "scroll_frame_c.png"] + [
+        for name in ["background.png", "select_c.png", "scroll_thumb_c.png", "scroll_frame_c.png"] + [
                 f"{box}_{p}.png" for box in ("menu", "term")
                 for p in ("nw", "n", "ne", "w", "c", "e", "sw", "s", "se")]:
             self.assertTrue(files[name].startswith(b"\x89PNG"), name)

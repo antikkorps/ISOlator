@@ -6,6 +6,8 @@ All notable changes to ISOlator are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-04
+
 ### Added
 - Retro graphical theme, opt-in with a `[theme]` section in `isolator.toml`
   (`accent = "green"` or `"amber"`): ASCII-art banner, framed menu, a
@@ -17,6 +19,15 @@ All notable changes to ISOlator are documented here. The format follows
 ### Changed
 - Every generated entry also carries `--class linux`, so a theme shows a
   generic icon for families it has no icon for.
+
+### Known limitations
+- The theme was checked on the real disk booted under `qemu-test.py`
+  (main menu, submenus, countdown), not yet on a physical PC. The 0.4.0
+  entries have meanwhile been booted on a physical PC.
+- GRUB 2.12 reports "null src bitmap in grub_video_bitmap_create_scaled"
+  when a theme has no desktop image; the generated theme always ships a
+  one-pixel background to avoid it.
+- The theme's font covers ASCII only.
 
 ## [0.4.0] - 2026-11-30
 
@@ -185,7 +196,8 @@ First public release.
   images and their initrds, but not yet booted on real hardware.
 - Debian installer / Debian Live, Windows and arm64 ISOs are not bootable yet.
 
-[Unreleased]: https://github.com/antikkorps/ISOlator/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/antikkorps/ISOlator/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/antikkorps/ISOlator/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/antikkorps/ISOlator/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/antikkorps/ISOlator/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/antikkorps/ISOlator/compare/v0.2.0...v0.3.0
