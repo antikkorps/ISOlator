@@ -6,6 +6,28 @@ All notable changes to ISOlator are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `isolator-setup.py`, a step-by-step terminal wizard: lists the disks
+  (only USB disks that do not hold the running system are offered, with
+  model, size and serial), prepares the chosen one with
+  `install-multiboot.sh` through sudo (its guard rails and typed `YES`
+  unchanged), mounts it with `udisksctl`, copies ISOs under names GRUB
+  accepts (spaces and accents replaced, never overwriting, through a
+  `.part` file), sets the theme in `isolator.toml` without losing the
+  rest of the file, generates the menu and unmounts the disk.
+  A USB disk with mounted partitions or active swap (other than its own
+  ISOlator partitions) is still offered, marked `IN USE` with the mount
+  points.
+
+### Changed
+- Menu generation moved from `gen-menu.py` into `isolator/genmenu.py`, so
+  the wizard runs it in-process; `gen-menu.py` behaves as before.
+
+### Known limitations
+- The wizard updated an already prepared disk on real hardware (mount,
+  menu, unmount); preparing a blank disk through it has only been tested
+  with the system calls replaced.
+
 ## [0.5.0] - 2026-12-04
 
 ### Added

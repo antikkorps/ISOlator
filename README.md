@@ -33,6 +33,15 @@ everything is a script you can read.
 
 ## Usage
 
+The easy way: run `./isolator-setup.py` as your normal user (not with sudo)
+and answer its questions. It offers only USB disks that do not hold the
+running system, prepares the chosen one (sudo asks for your password, then
+you type `YES`), copies your ISOs (type their paths or drag them into the
+terminal), sets the theme, generates the menu and unmounts the disk. It
+also updates a disk that is already prepared, without erasing it.
+
+The same steps by hand:
+
 1. `sudo ./install-multiboot.sh /dev/sdX "<serial>"` (once; **erases the disk**).
    The serial is required and must match: get it with `lsblk -o NAME,SERIAL,TRAN,SIZE`.
 2. Copy ISOs anywhere on `MULTIBOOT` (names without spaces or accents).
@@ -194,6 +203,8 @@ Test ISOs are generated in Python at test time (`tests/isobuilder.py`).
   - resolution / `gfxmode`, keyboard layout (AZERTY…)
   - theme preview without rebooting (QEMU/OVMF)
 - [ ] Secure Boot with personal keys, GRUB arm64
+- [x] Setup wizard in the terminal (`isolator-setup.py`): pick the disk,
+  prepare it, copy ISOs, theme, menu
 - [ ] Graphical front-end (tkinter, standard library): pick the disk, install,
   copy ISOs, generate the menu, verify; root steps through `pkexec`
 - [ ] Faster re-verification of ISOs signed directly (CachyOS `.sig`)
