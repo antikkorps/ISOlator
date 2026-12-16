@@ -17,6 +17,8 @@ Overview, disk layout and supported ISO families: @README.md
 
 ## Commands
 
+- Setup wizard (calls sudo for install-multiboot.sh only, after a typed YES):
+  `./isolator-setup.py`
 - Generate the menu (preview, writes nothing): `./gen-menu.py --dry-run`
 - Generate the menu onto the disk: `./gen-menu.py [--root /media/$USER/MULTIBOOT]`
 - Prepare the disk (ERASES IT, root): `sudo ./install-multiboot.sh /dev/sdX "<serial>"`
@@ -75,6 +77,8 @@ Semantic Versioning; tags are annotated `vX.Y.Z` on `main`.
   GPG/checksum verification); scripts are thin CLIs.
 - `isolator/di-mount-iso.sh`: runs inside debian-installer (busybox sh),
   shipped in the add-on; mounts read-only only.
+- `isolator-setup.py`: terminal wizard over `isolator/wizard.py`; every
+  system action goes through `wizard.Deps`, so tests never touch a disk.
 - `gen-menu.py`: reads each ISO with a built-in read-only ISO9660 reader
   (no mount, no sudo), identifies it by content via "profiles" (one per
   distro family, ordered from most specific to most generic), writes
