@@ -23,6 +23,11 @@ class SafeNameTest(unittest.TestCase):
         with self.assertRaises(CopyError):
             safe_name("日本.iso")
 
+    def test_non_iso_file_is_refused(self):
+        # A dragged SHA256SUMS must not land on the disk as SHA256SUMS.iso.
+        with self.assertRaisesRegex(CopyError, "not an .iso"):
+            safe_name("SHA256SUMS.gpg")
+
     def test_extension_is_normalised(self):
         self.assertEqual(safe_name("Foo.ISO"), "Foo.iso")
 
@@ -76,6 +81,12 @@ class CopyTest(unittest.TestCase):
         self.assertEqual(dest.read_bytes(), self.src.read_bytes())
         self.assertEqual(seen, [4096, 8192, 10_000])
         self.assertEqual([p.name for p in dest.parent.iterdir()], ["My-Distro.iso"])
+
+    def test_stale_part_file_from_a_crash_is_replaced(self):
+        dest = self.root / "My-Distro.iso"
+        (self.root / "My-Distro.iso.part").write_bytes(b"half")
+        copy_iso(self.src, dest, lambda done: None)
+        self.assertEqual(dest.read_bytes(), self.src.read_bytes())
 
     def test_failed_copy_removes_the_part_file(self):
         dest = self.root / "My-Distro.iso"

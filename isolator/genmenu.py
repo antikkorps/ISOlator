@@ -12,6 +12,10 @@ from isolator.theme import missing_font
 class MenuError(Exception):
     """Nothing was written: the menu on the disk is unchanged."""
 
+    def __init__(self, message: str, menu: str | None = None):
+        super().__init__(message)
+        self.menu = menu                # the rejected menu, for gen-menu.py to print
+
 
 @dataclass
 class Outcome:
@@ -51,7 +55,7 @@ def generate(root: Path, dry_run: bool = False) -> Outcome:
     menu = render(kept, cfg)
     errors = check_syntax(menu)
     if errors:
-        raise MenuError(f"grub-script-check rejected the menu:\n{errors}\n{menu}")
+        raise MenuError(f"grub-script-check rejected the menu:\n{errors}", menu)
     out = Outcome(kept, hidden, skipped, menu, _warnings(cfg, kept))
     if not dry_run:
         out.target = write(root, kept, cfg)

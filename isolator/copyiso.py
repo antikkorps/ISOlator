@@ -25,7 +25,11 @@ class CopyError(ValueError):
 
 def safe_name(name: str) -> str:
     """ISO file name reduced to SAFE_PATH characters, with a .iso extension."""
-    stem = name[:-4] if name.lower().endswith(".iso") else name
+    # Adding the extension would also rename SHA256SUMS and friends into
+    # unbootable ".iso" files: only ISO images are copied.
+    if not name.lower().endswith(".iso"):
+        raise CopyError(f"'{name}' is not an .iso file")
+    stem = name[:-4]
     ascii_stem = unicodedata.normalize("NFKD", stem).encode("ascii", "ignore").decode()
     cleaned = re.sub(r"[^A-Za-z0-9._+-]", "", re.sub(r"\s+", "-", ascii_stem))
     # A leading "." hides the file, a leading "-" reads as an option.
@@ -61,6 +65,8 @@ def copy_iso(src: Path, dest: Path, progress: Callable[[int], None],
     """Copy through a .part file, so an interrupted copy never looks complete."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
+    # dest does not exist, so a .part beside it is a crashed copy of ours.
+    part.unlink(missing_ok=True)
     try:
         with open(src, "rb") as fin, open(part, "xb") as fout:
             done = 0

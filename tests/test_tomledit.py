@@ -43,6 +43,13 @@ class SetThemeTest(unittest.TestCase):
         self.assertIsNone(cfg.theme)
         self.assertEqual((cfg.timeout, cfg.submenu[0].title), (5, "Tools"))
 
+    def test_removal_keeps_the_comment_of_the_next_table(self):
+        text = '[theme]\naccent = "green"\n\n# my menu\n[menu]\ntimeout = 3\n'
+        self.assertEqual(set_theme(text, None), "\n# my menu\n[menu]\ntimeout = 3\n")
+
+    def test_header_without_final_newline(self):
+        self.assertEqual(parse_config(set_theme("[theme]", "amber")).theme.accent, "amber")
+
     def test_layout_it_cannot_edit_is_refused(self):
         # Dotted keys at the top level: a text edit would get it wrong.
         with self.assertRaises(ConfigError):

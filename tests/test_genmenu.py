@@ -35,6 +35,10 @@ class GenerateTest(unittest.TestCase):
         self.assertIsNone(out.target)
         self.assertFalse(self.menu.exists())
 
+    def test_rejected_menu_is_kept_apart_from_the_message(self):
+        err = MenuError("rejected", menu="menuentry {")
+        self.assertEqual((str(err), err.menu), ("rejected", "menuentry {"))
+
     def test_unreadable_iso_is_reported_as_skipped(self):
         (self.root / "junk.iso").write_bytes(b"not an iso")
         lines = report_lines(generate(self.root, dry_run=True))

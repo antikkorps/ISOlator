@@ -15,6 +15,10 @@ LABEL_DATA = "MULTIBOOT"
 Runner = Callable[..., str]
 
 
+class MountError(Exception):
+    pass
+
+
 def _run(*argv: str) -> str:
     return subprocess.run(argv, check=True, capture_output=True, text=True).stdout
 
@@ -37,7 +41,7 @@ def data_partition(device: str, run: Runner = _run) -> tuple[str, str | None] | 
 def _lookup(device: str, run: Runner) -> tuple[str, str | None]:
     found = data_partition(device, run)
     if found is None:
-        raise LookupError(f"{device} has no {LABEL_DATA} partition: prepare it first")
+        raise MountError(f"{device} has no {LABEL_DATA} partition: prepare it first")
     return found
 
 
@@ -49,7 +53,7 @@ def ensure_mounted(device: str, run: Runner = _run) -> str:
     run("udisksctl", "mount", "-b", f"/dev/{name}")
     _, mountpoint = _lookup(device, run)
     if not mountpoint:
-        raise LookupError(f"/dev/{name} could not be mounted")
+        raise MountError(f"/dev/{name} could not be mounted")
     return mountpoint
 
 

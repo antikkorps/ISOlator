@@ -45,6 +45,11 @@ class ChooseDiskTest(unittest.TestCase):
         self.assertIn("not a USB disk", out.getvalue())
         self.assertIn("64.0 GB", out.getvalue())
 
+    def test_refused_disk_without_model(self):
+        con, out = console()
+        choose_disk(con, [Candidate("sdc", "S", "", 8_000_000_000, "no medium")])
+        self.assertIn("unknown model", out.getvalue())
+
     def test_no_usable_disk(self):
         con, out = console()
         self.assertIsNone(choose_disk(con, [NVME]))
@@ -125,6 +130,19 @@ class ContentTest(unittest.TestCase):
     def test_keeping_the_theme_writes_nothing(self):
         choose_theme(console("")[0], self.root)
         self.assertFalse((self.root / "multiboot" / "isolator.toml").exists())
+
+    def test_theme_write_error_is_reported(self):
+        (self.root / "multiboot").rmdir()
+        con, out = console("2")
+        choose_theme(con, self.root)
+        self.assertIn("theme not changed", out.getvalue())
+
+    def test_menu_write_error_is_reported(self):
+        def fail(root):
+            raise PermissionError("read-only")
+        con, out = console()
+        self.assertFalse(make_menu(con, self.root, fail))
+        self.assertIn("read-only", out.getvalue())
 
     def test_menu_failure_is_reported(self):
         def fail(root):

@@ -19,7 +19,7 @@ import sys
 from isolator.blockdev import list_candidates
 from isolator.console import Cancelled, Console
 from isolator.genmenu import generate
-from isolator.mount import data_partition, ensure_mounted, unmount
+from isolator.mount import MountError, data_partition, ensure_mounted, unmount
 from isolator.wizard import Deps, run
 
 
@@ -45,7 +45,7 @@ def main() -> int:
         return 130
     except subprocess.CalledProcessError as err:
         sys.exit(f"ERROR: {shlex.join(err.cmd)} failed\n{err.stderr or ''}".rstrip())
-    except LookupError as err:
+    except MountError as err:
         sys.exit(f"ERROR: {err}")
 
 

@@ -25,6 +25,9 @@ def _section(lines: list[str]) -> tuple[int, int] | None:
         return None
     end = next((i for i in range(start + 1, len(lines)) if ANY_HEADER.match(lines[i])),
                len(lines))
+    # Comments and blank lines just above the next header belong to it.
+    while end > start + 1 and lines[end - 1].strip()[:1] in ("", "#"):
+        end -= 1
     return start, end
 
 
@@ -34,7 +37,8 @@ def _with_accent(lines: list[str], span: tuple[int, int], accent: str) -> list[s
         m = ACCENT_LINE.match(lines[i])
         if m:
             return lines[:i] + [f'{m.group(1)}"{accent}"{m.group(2)}'] + lines[i + 1:]
-    return lines[:start + 1] + [f'accent = "{accent}"\n'] + lines[start + 1:]
+    header = lines[start] if lines[start].endswith("\n") else lines[start] + "\n"
+    return lines[:start] + [header, f'accent = "{accent}"\n'] + lines[start + 1:]
 
 
 def _edit(text: str, accent: str | None) -> str:

@@ -44,7 +44,8 @@ def describe(c: Candidate) -> str:
 def choose_disk(con: Console, candidates: list[Candidate]) -> Candidate | None:
     for c in candidates:
         if c.refusal:
-            con.say(f"  -  {c.path}  {human_size(c.size)}  {c.model}: not offered, {c.refusal}")
+            con.say(f"  -  {c.path}  {human_size(c.size)}  {c.model or 'unknown model'}:"
+                    f" not offered, {c.refusal}")
     usable = [c for c in candidates if c.refusal is None]
     if not usable:
         con.say("No usable USB disk found: plug the USB disk in, then run this again.")
@@ -99,7 +100,7 @@ def _copy_one(con: Console, src: Path, root: Path, subdir: str, free: int) -> No
     try:
         copy_iso(src, dest, lambda done: con.progress(done, src.stat().st_size))
     except OSError as err:
-        con.say(f"  copy failed: {err}")
+        con.say(f"\n  copy failed: {err}")   # ends the progress line
 
 
 def _paths(answer: str) -> list[Path]:
@@ -109,7 +110,7 @@ def _paths(answer: str) -> list[Path]:
     try:
         return [Path(name).expanduser() for name in shlex.split(answer)]
     except ValueError:              # unbalanced quote
-        return [Path(answer)]
+        return [Path(answer).expanduser()]
 
 
 def copy_isos(con: Console, root: Path, free_space: Callable[[Path], int]) -> None:
@@ -126,7 +127,7 @@ def choose_theme(con: Console, root: Path) -> None:
         return
     try:
         save_theme(root / "multiboot" / "isolator.toml", choice)
-    except ConfigError as err:
+    except (ConfigError, OSError) as err:
         con.say(f"  theme not changed: {err}")
 
 
@@ -134,7 +135,7 @@ def make_menu(con: Console, root: Path, generate: Callable[[Path], Outcome]) -> 
     con.say("Reading the ISOs and writing the menu...")
     try:
         out = generate(root)
-    except MenuError as err:
+    except (MenuError, OSError) as err:
         con.say(f"ERROR: {err}")
         return False
     for line in report_lines(out):

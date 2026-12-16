@@ -33,6 +33,8 @@ def main() -> int:
     try:
         out = generate(args.root, dry_run=args.dry_run)
     except MenuError as err:
+        if err.menu:
+            print(err.menu)
         sys.exit(f"ERROR: {err}")
     for line in report_lines(out):
         print(line, file=sys.stderr)

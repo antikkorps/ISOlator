@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from isolator.mount import data_partition, ensure_mounted, find_data_partition, unmount
+from isolator.mount import MountError, data_partition, ensure_mounted, find_data_partition, unmount
 
 
 def tree(mountpoints, label="MULTIBOOT", fstype="exfat"):
@@ -49,7 +49,7 @@ class EnsureMountedTest(unittest.TestCase):
         self.assertEqual(len(calls), 1)
 
     def test_unprepared_disk_is_an_error(self):
-        with self.assertRaises(LookupError):
+        with self.assertRaises(MountError):
             ensure_mounted("/dev/sdb", lambda *a: tree([None], label="DATA"))
 
 

@@ -51,7 +51,8 @@ def check_disk(info: DiskInfo, expected_serial: str) -> str | None:
 
 
 def _candidate(dev: dict, root: set[str]) -> Candidate:
-    name, serial = dev["name"], (dev.get("serial") or "").strip()
+    # Every space removed, as install-multiboot.sh does with `tr -d ' '`.
+    name, serial = dev["name"], (dev.get("serial") or "").replace(" ", "")
     refusal = _bus_refusal(name, dev.get("tran") or "", name in root)
     # The installer names the disk by its serial: without one it cannot be guarded.
     if refusal is None and not serial:

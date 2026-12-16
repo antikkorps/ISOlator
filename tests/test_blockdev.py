@@ -87,6 +87,10 @@ class CandidatesTest(unittest.TestCase):
     def test_empty_reader_is_refused(self):
         self.assertIn("medium", self.by_name["sde"].refusal)
 
+    def test_serial_spaces_are_removed_as_the_installer_does(self):
+        found = parse_candidates(LIST_JSON.replace('"USB01"', '" USB 01 "'), root=set())
+        self.assertEqual(found[0].serial, "USB01")
+
     def test_device_path(self):
         self.assertEqual(self.by_name["sda"].path, "/dev/sda")
 
