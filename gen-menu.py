@@ -21,36 +21,7 @@ import getpass
 import sys
 from pathlib import Path
 
-from isolator.config import ConfigError, MenuConfig, load_config
-from isolator.menu import analyse, arrange, check_syntax, render, resolve_default, write
-from isolator.theme import missing_font
-
-
-def report(kept, hidden, skipped) -> None:
-    for rel, r in kept:
-        extra = " (+exFAT add-on)" if r.addon is not None else ""
-        print(f"  OK       {r.title:<45} {rel}{extra}", file=sys.stderr)
-    for rel in hidden:
-        print(f"  hidden   {rel}", file=sys.stderr)
-    for rel, reason in skipped:
-        print(f"  skipped  {rel}\n           -> {reason}", file=sys.stderr)
-
-
-def warn_default(cfg: MenuConfig, kept) -> None:
-    if cfg.default and not resolve_default(cfg, {rel for rel, _ in kept}):
-        print(f"  WARNING  default {cfg.default} is not in the menu (missing or hidden):"
-              " GRUB will start on the first entry", file=sys.stderr)
-
-
-def load_or_exit(root: Path) -> MenuConfig:
-    try:
-        cfg = load_config(root / "multiboot" / "isolator.toml")
-        problem = missing_font(cfg.theme)
-    except ConfigError as err:
-        problem = str(err)
-    if problem:
-        sys.exit(f"ERROR: {problem}\nNothing written: the current menu is unchanged.")
-    return cfg
+from isolator.genmenu import MenuError, generate, report_lines
 
 
 def main() -> int:
@@ -59,24 +30,17 @@ def main() -> int:
                     help="mount point of the MULTIBOOT partition")
     ap.add_argument("--dry-run", action="store_true", help="print the menu without writing it")
     args = ap.parse_args()
-    if not (args.root / "multiboot").is_dir():
-        sys.exit(f"{args.root}/multiboot not found: is the MULTIBOOT partition mounted?")
-
-    cfg = load_or_exit(args.root)
-    found, skipped = analyse(args.root)
-    kept, hidden = arrange(found, cfg)
-    warn_default(cfg, kept)
-    menu = render(kept, cfg)
-    errors = check_syntax(menu)
-    if errors:
-        print(menu)
-        sys.exit(f"grub-script-check rejected the menu:\n{errors}")
-    report(kept, hidden, skipped)
-    if args.dry_run:
-        print(menu)
-        return 0
-    target = write(args.root, kept, cfg)
-    print(f"\n{target} written ({len(kept)} entries, previous menu in menu.cfg.bak)", file=sys.stderr)
+    try:
+        out = generate(args.root, dry_run=args.dry_run)
+    except MenuError as err:
+        sys.exit(f"ERROR: {err}")
+    for line in report_lines(out):
+        print(line, file=sys.stderr)
+    if out.target is None:
+        print(out.menu)
+    else:
+        print(f"\n{out.target} written ({len(out.kept)} entries, previous menu in menu.cfg.bak)",
+              file=sys.stderr)
     return 0
 
 
