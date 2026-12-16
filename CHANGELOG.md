@@ -24,8 +24,9 @@ All notable changes to ISOlator are documented here. The format follows
   the wizard runs it in-process; `gen-menu.py` behaves as before.
 
 ### Known limitations
-- The wizard is covered by tests with the system calls replaced; it has
-  not yet prepared a real disk.
+- The wizard updated an already prepared disk on real hardware (mount,
+  menu, unmount); preparing a blank disk through it has only been tested
+  with the system calls replaced.
 
 ## [0.5.0] - 2026-12-04
 
