@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from isolator.mount import ensure_mounted, find_data_partition
+from isolator.mount import data_partition, ensure_mounted, find_data_partition, unmount
 
 
 def tree(mountpoints, label="MULTIBOOT", fstype="exfat"):
@@ -51,6 +51,36 @@ class EnsureMountedTest(unittest.TestCase):
     def test_unprepared_disk_is_an_error(self):
         with self.assertRaises(LookupError):
             ensure_mounted("/dev/sdb", lambda *a: tree([None], label="DATA"))
+
+
+class PreparedTest(unittest.TestCase):
+    def test_prepared_disk(self):
+        self.assertEqual(data_partition("/dev/sdb", lambda *a: tree([None])), ("sdb2", None))
+
+    def test_blank_disk(self):
+        blank = json.dumps({"blockdevices": [{"name": "sdb", "label": None,
+                                               "fstype": None, "mountpoints": [None]}]})
+        self.assertIsNone(data_partition("/dev/sdb", lambda *a: blank))
+
+
+class UnmountTest(unittest.TestCase):
+    def test_unmounts_a_mounted_partition(self):
+        calls = []
+
+        def run(*argv):
+            calls.append(argv)
+            return tree(["/media/u/MULTIBOOT"])
+        unmount("/dev/sdb", run)
+        self.assertEqual(calls[1], ("udisksctl", "unmount", "-b", "/dev/sdb2"))
+
+    def test_nothing_to_do_when_not_mounted(self):
+        calls = []
+
+        def run(*argv):
+            calls.append(argv)
+            return tree([None])
+        unmount("/dev/sdb", run)
+        self.assertEqual(len(calls), 1)
 
 
 if __name__ == "__main__":

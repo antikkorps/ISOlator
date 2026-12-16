@@ -29,9 +29,13 @@ def find_data_partition(lsblk_json: str) -> tuple[str, str | None] | None:
     return None
 
 
+def data_partition(device: str, run: Runner = _run) -> tuple[str, str | None] | None:
+    """The disk's MULTIBOOT partition, or None if the disk was never prepared."""
+    return find_data_partition(run("lsblk", "-J", "-o", "NAME,LABEL,FSTYPE,MOUNTPOINTS", device))
+
+
 def _lookup(device: str, run: Runner) -> tuple[str, str | None]:
-    out = run("lsblk", "-J", "-o", "NAME,LABEL,FSTYPE,MOUNTPOINTS", device)
-    found = find_data_partition(out)
+    found = data_partition(device, run)
     if found is None:
         raise LookupError(f"{device} has no {LABEL_DATA} partition: prepare it first")
     return found
@@ -47,3 +51,10 @@ def ensure_mounted(device: str, run: Runner = _run) -> str:
     if not mountpoint:
         raise LookupError(f"/dev/{name} could not be mounted")
     return mountpoint
+
+
+def unmount(device: str, run: Runner = _run) -> None:
+    """Unmount the MULTIBOOT partition so the disk can be unplugged safely."""
+    name, mountpoint = _lookup(device, run)
+    if mountpoint:
+        run("udisksctl", "unmount", "-b", f"/dev/{name}")
