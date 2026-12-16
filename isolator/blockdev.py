@@ -21,15 +21,51 @@ class DiskInfo:
     rdev: tuple[int, int]
 
 
+@dataclass(frozen=True)
+class Candidate:
+    """A whole disk offered to the user, with the reason it is refused if any."""
+    name: str
+    serial: str
+    model: str
+    size: int                       # bytes
+    refusal: str | None
+
+    @property
+    def path(self) -> str:
+        return f"/dev/{self.name}"
+
+
+def _bus_refusal(name: str, tran: str, holds_root: bool) -> str | None:
+    if tran != "usb":
+        return f"{name} is not a USB disk ({tran or 'unknown bus'})"
+    if holds_root:
+        return f"{name} holds the running system"
+    return None
+
+
 def check_disk(info: DiskInfo, expected_serial: str) -> str | None:
     """Return why the disk must not be used, or None if it is acceptable."""
     if not expected_serial or info.serial != expected_serial:
         return f"{info.name} has serial '{info.serial}', expected '{expected_serial}'"
-    if info.tran != "usb":
-        return f"{info.name} is not a USB disk ({info.tran or 'unknown bus'})"
-    if info.holds_root:
-        return f"{info.name} holds the running system"
-    return None
+    return _bus_refusal(info.name, info.tran, info.holds_root)
+
+
+def _candidate(dev: dict, root: set[str]) -> Candidate:
+    name, serial = dev["name"], (dev.get("serial") or "").strip()
+    refusal = _bus_refusal(name, dev.get("tran") or "", name in root)
+    # The installer names the disk by its serial: without one it cannot be guarded.
+    if refusal is None and not serial:
+        refusal = f"{name} reports no serial number"
+    if refusal is None and not dev.get("size"):
+        refusal = f"{name} has no medium (empty card reader?)"
+    return Candidate(name, serial, (dev.get("model") or "").strip(),
+                     int(dev.get("size") or 0), refusal)
+
+
+def parse_candidates(lsblk_json: str, root: set[str]) -> list[Candidate]:
+    """Whole disks from `lsblk -J -b -d`; loop devices and drives are left out."""
+    devs = json.loads(lsblk_json)["blockdevices"]
+    return [_candidate(d, root) for d in devs if d.get("type") == "disk"]
 
 
 def _run(*argv: str) -> str:
@@ -58,3 +94,9 @@ def parse_disk(lsblk_json: str, root: set[str]) -> DiskInfo:
 def read_disk(device: Path) -> DiskInfo:
     out = _run("lsblk", "-J", "-d", "-o", "NAME,SERIAL,TRAN,MAJ:MIN", str(device))
     return parse_disk(out, _root_disks())
+
+
+def list_candidates() -> list[Candidate]:
+    # -b: sizes in bytes, independent of the locale ("119,2G" in French).
+    out = _run("lsblk", "-J", "-b", "-d", "-o", "NAME,SERIAL,TRAN,SIZE,MODEL,TYPE")
+    return parse_candidates(out, _root_disks())
