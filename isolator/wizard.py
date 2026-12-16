@@ -38,7 +38,9 @@ class Deps:
 
 
 def describe(c: Candidate) -> str:
-    return f"{c.path}  {human_size(c.size)}  {c.model or 'unknown model'}  (serial {c.serial})"
+    text = f"{c.path}  {human_size(c.size)}  {c.model or 'unknown model'}  (serial {c.serial})"
+    # Offered anyway: the user may mean it, but must see what erasing would break.
+    return text + (f"  IN USE: {', '.join(c.in_use)}" if c.in_use else "")
 
 
 def choose_disk(con: Console, candidates: list[Candidate]) -> Candidate | None:

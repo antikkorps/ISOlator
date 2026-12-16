@@ -15,6 +15,9 @@ All notable changes to ISOlator are documented here. The format follows
   accepts (spaces and accents replaced, never overwriting, through a
   `.part` file), sets the theme in `isolator.toml` without losing the
   rest of the file, generates the menu and unmounts the disk.
+  A USB disk with mounted partitions or active swap (other than its own
+  ISOlator partitions) is still offered, marked `IN USE` with the mount
+  points.
 
 ### Changed
 - Menu generation moved from `gen-menu.py` into `isolator/genmenu.py`, so

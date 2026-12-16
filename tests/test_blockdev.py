@@ -61,6 +61,19 @@ LIST_JSON = """{"blockdevices": [
    "model": "Card reader", "maj:min": "8:64", "type": "disk"}
 ]}"""
 
+IN_USE_JSON = """{"blockdevices": [
+  {"name": "sdb", "serial": "A1", "tran": "usb", "size": 64000000000, "model": "X",
+   "type": "disk", "label": null, "mountpoints": [null], "children": [
+     {"name": "sdb1", "label": "home", "type": "part", "mountpoints": ["/home"]},
+     {"name": "sdb2", "label": null, "type": "part", "mountpoints": ["[SWAP]"]},
+     {"name": "sdb3", "label": null, "type": "part", "mountpoints": [null]}]},
+  {"name": "sdc", "serial": "B2", "tran": "usb", "size": 64000000000, "model": "Y",
+   "type": "disk", "label": null, "mountpoints": [null], "children": [
+     {"name": "sdc1", "label": "MBOOT-EFI", "type": "part", "mountpoints": [null]},
+     {"name": "sdc2", "label": "MULTIBOOT", "type": "part",
+      "mountpoints": ["/media/u/MULTIBOOT"]}]}
+]}"""
+
 
 class CandidatesTest(unittest.TestCase):
     def setUp(self):
@@ -90,6 +103,15 @@ class CandidatesTest(unittest.TestCase):
     def test_serial_spaces_are_removed_as_the_installer_does(self):
         found = parse_candidates(LIST_JSON.replace('"USB01"', '" USB 01 "'), root=set())
         self.assertEqual(found[0].serial, "USB01")
+
+    def test_mounted_partitions_are_listed(self):
+        found = parse_candidates(IN_USE_JSON, root=set())
+        self.assertEqual(found[0].in_use, ("/home", "[SWAP]"))
+        self.assertIsNone(found[0].refusal)
+
+    def test_isolator_partitions_are_not_a_concern(self):
+        found = parse_candidates(IN_USE_JSON, root=set())
+        self.assertEqual(found[1].in_use, ())
 
     def test_device_path(self):
         self.assertEqual(self.by_name["sda"].path, "/dev/sda")

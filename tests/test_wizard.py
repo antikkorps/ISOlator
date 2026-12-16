@@ -50,6 +50,12 @@ class ChooseDiskTest(unittest.TestCase):
         choose_disk(con, [Candidate("sdc", "S", "", 8_000_000_000, "no medium")])
         self.assertIn("unknown model", out.getvalue())
 
+    def test_disk_in_use_is_offered_with_a_warning(self):
+        busy = Candidate("sdb", "USB01", "Stick", 64_000_000_000, None, ("/home",))
+        con, out = console("1", "n")
+        self.assertEqual(choose_disk(con, [busy]), busy)
+        self.assertIn("IN USE: /home", out.getvalue())
+
     def test_no_usable_disk(self):
         con, out = console()
         self.assertIsNone(choose_disk(con, [NVME]))

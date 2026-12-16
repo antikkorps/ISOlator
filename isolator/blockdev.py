@@ -29,6 +29,7 @@ class Candidate:
     model: str
     size: int                       # bytes
     refusal: str | None
+    in_use: tuple[str, ...] = ()    # mount points and swap that erasing would break
 
     @property
     def path(self) -> str:
@@ -50,6 +51,20 @@ def check_disk(info: DiskInfo, expected_serial: str) -> str | None:
     return _bus_refusal(info.name, info.tran, info.holds_root)
 
 
+# A prepared ISOlator disk is normally mounted: that is not worth a warning.
+ISOLATOR_LABELS = ("MULTIBOOT", "MBOOT-EFI")
+
+
+def _in_use(dev: dict) -> list[str]:
+    """Mount points of the device and of everything under it (partitions, LVM...)."""
+    found = []
+    if dev.get("label") not in ISOLATOR_LABELS:
+        found += [m for m in dev.get("mountpoints") or [] if m]
+    for child in dev.get("children") or []:
+        found += _in_use(child)
+    return found
+
+
 def _candidate(dev: dict, root: set[str]) -> Candidate:
     # Every space removed, as install-multiboot.sh does with `tr -d ' '`.
     name, serial = dev["name"], (dev.get("serial") or "").replace(" ", "")
@@ -60,11 +75,11 @@ def _candidate(dev: dict, root: set[str]) -> Candidate:
     if refusal is None and not dev.get("size"):
         refusal = f"{name} has no medium (empty card reader?)"
     return Candidate(name, serial, (dev.get("model") or "").strip(),
-                     int(dev.get("size") or 0), refusal)
+                     int(dev.get("size") or 0), refusal, tuple(_in_use(dev)))
 
 
 def parse_candidates(lsblk_json: str, root: set[str]) -> list[Candidate]:
-    """Whole disks from `lsblk -J -b -d`; loop devices and drives are left out."""
+    """Whole disks from `lsblk -J -b`; loop devices and drives are left out."""
     devs = json.loads(lsblk_json)["blockdevices"]
     return [_candidate(d, root) for d in devs if d.get("type") == "disk"]
 
@@ -99,5 +114,6 @@ def read_disk(device: Path) -> DiskInfo:
 
 def list_candidates() -> list[Candidate]:
     # -b: sizes in bytes, independent of the locale ("119,2G" in French).
-    out = _run("lsblk", "-J", "-b", "-d", "-o", "NAME,SERIAL,TRAN,SIZE,MODEL,TYPE")
+    # No -d: the partitions are needed to tell which ones are mounted.
+    out = _run("lsblk", "-J", "-b", "-o", "NAME,SERIAL,TRAN,SIZE,MODEL,TYPE,LABEL,MOUNTPOINTS")
     return parse_candidates(out, _root_disks())
